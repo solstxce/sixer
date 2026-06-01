@@ -1,125 +1,132 @@
-import React, { useCallback } from 'react';
-import { View, Text, FlatList, Pressable, LayoutAnimation, StyleSheet, RefreshControl } from 'react-native';
+import React from 'react';
+import {
+  View, Text, ScrollView, Pressable, StyleSheet, Dimensions,
+} from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { usePlayers } from '../context/PlayerContext';
-import PlayerCard from '../components/PlayerCard';
+import { useApp } from '../context/AppContext';
 import { colors, spacing, borderRadius } from '../theme';
 
-const SORT_OPTIONS = [
-  { key: 'strikeRate', label: 'SR' },
-  { key: 'sixes', label: 'Sixes' },
-  { key: 'fours', label: 'Fours' },
-  { key: 'runs', label: 'Runs' },
-];
+const { width } = Dimensions.get('window');
 
-function SummaryCard({ stats }) {
+function StatCard({ icon, label, value, color }) {
   return (
-    <View style={styles.summaryRow}>
-      <View style={styles.summaryHeader}>
-        <Text style={styles.summaryHeaderTitle}>IPL 2026</Text>
-        <Text style={styles.summaryHeaderSubtitle}>Season Stats</Text>
-      </View>
-      <View style={styles.summaryStatsRow}>
-        <View style={styles.summaryItem}>
-          <Text style={styles.summaryValue}>{stats.totalRuns}</Text>
-          <Text style={styles.summaryLabel}>Total Runs</Text>
-        </View>
-        <View style={styles.summaryDivider} />
-        <View style={styles.summaryItem}>
-          <Text style={styles.summaryValue}>{stats.totalSixes}</Text>
-          <Text style={styles.summaryLabel}>Sixes</Text>
-        </View>
-        <View style={styles.summaryDivider} />
-        <View style={styles.summaryItem}>
-          <Text style={styles.summaryValue}>{stats.totalFours}</Text>
-          <Text style={styles.summaryLabel}>Fours</Text>
-        </View>
-        <View style={styles.summaryDivider} />
-        <View style={styles.summaryItem}>
-          <Text style={[styles.summaryValue, { color: colors.accent }]}>{stats.overallStrikeRate}</Text>
-          <Text style={styles.summaryLabel}>Avg SR</Text>
-        </View>
-      </View>
+    <View style={[styles.statCard, { borderLeftColor: color || colors.accent }]}>
+      <MaterialCommunityIcons name={icon} size={28} color={color || colors.accent} />
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
 
-function SortChips({ sortBy, onSortChange }) {
+function RecentMatchCard({ match }) {
   return (
-    <View style={styles.sortRow}>
-      <Text style={styles.sortLabel}>Sort:</Text>
-      {SORT_OPTIONS.map((opt) => {
-        const active = sortBy === opt.key;
-        return (
-          <Pressable
-            key={opt.key}
-            style={[styles.sortChip, active && styles.sortChipActive]}
-            onPress={() => onSortChange(opt.key)}
-            accessibilityLabel={`Sort by ${opt.label}`}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-          >
-            <Text style={[styles.sortChipText, active && styles.sortChipTextActive]}>
-              {opt.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+    <View style={styles.recentCard}>
+      <View style={styles.recentTeams}>
+        <Text style={styles.teamName}>{match.teamAName}</Text>
+        <Text style={styles.vsText}>vs</Text>
+        <Text style={styles.teamName}>{match.teamBName}</Text>
+      </View>
+      <Text style={styles.matchDate}>{match.date}</Text>
+      <Text style={styles.matchResult} numberOfLines={1}>{match.result}</Text>
+    </View>
+  );
+}
+
+function PlayerRankRow({ rank, player, type }) {
+  const isBatsman = type === 'bat';
+  const stat = isBatsman ? `${player.runs} runs` : `${player.wickets} wkts`;
+  const secondaryStat = isBatsman ? `SR: ${player.strikeRate}` : `Econ: ${player.economy}`;
+
+  return (
+    <View style={styles.rankRow}>
+      <View style={styles.rankBadge}>
+        <Text style={[styles.rankText, rank <= 3 && styles.rankHighlight]}>{rank}</Text>
+      </View>
+      <View style={styles.rankInfo}>
+        <Text style={styles.rankName}>{player.name}</Text>
+        <Text style={styles.rankSecondary}>{secondaryStat}</Text>
+      </View>
+      <Text style={styles.rankStat}>{stat}</Text>
     </View>
   );
 }
 
 export default function HomeScreen() {
-  const { getSortedPlayers, getStats, deletePlayer, setSortBy, sortBy } = usePlayers();
-  const players = getSortedPlayers();
-  const stats = getStats();
-
-  const handleDelete = useCallback((id) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    deletePlayer(id);
-  }, [deletePlayer]);
-
-  const renderItem = useCallback(({ item }) => (
-    <PlayerCard player={item} onDelete={handleDelete} />
-  ), [handleDelete]);
-
-  const keyExtractor = useCallback((item) => item.id, []);
-
-  const renderHeader = () => (
-    <>
-      <SummaryCard stats={stats} />
-      <SortChips sortBy={sortBy} onSortChange={setSortBy} />
-    </>
-  );
-
-  const renderEmpty = () => (
-    <View style={styles.emptyContainer}>
-      <MaterialCommunityIcons name="cricket" size={72} color={colors.textMuted} />
-      <Text style={styles.emptyTitle}>No Batsmen Yet!</Text>
-      <Text style={styles.emptySubtitle}>Tap the "Add" tab to add your first player.</Text>
-    </View>
-  );
+  const { getDashboardStats } = useApp();
+  const navigation = useNavigation();
+  const stats = getDashboardStats();
 
   return (
     <View style={styles.container}>
-      <FlatList
-        data={players}
-        renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        ListHeaderComponent={renderHeader}
-        ListEmptyComponent={renderEmpty}
-        contentContainerStyle={players.length === 0 ? styles.emptyList : styles.list}
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={false}
-            onRefresh={() => setSortBy(sortBy)}
-            tintColor={colors.accent}
-            title="Pull to refresh"
-            titleColor={colors.textMuted}
-          />
-        }
-      />
+      >
+        {/* Summary Cards Grid */}
+        <View style={styles.statsGrid}>
+          <StatCard icon="stadium" label="Matches" value={stats.totalMatches} color={colors.fourColor} />
+          <StatCard icon="run" label="Total Runs" value={stats.totalRuns} color={colors.textPrimary} />
+          <StatCard icon="fire" label="Sixes" value={stats.totalSixes} color={colors.sixColor} />
+          <StatCard icon="target" label="Wickets" value={stats.totalWickets} color={colors.success} />
+        </View>
+
+        {/* Recent Matches */}
+        {stats.recentMatches.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <MaterialCommunityIcons name="history" size={20} color={colors.accent} />
+              <Text style={styles.sectionTitle}>  Recent Matches</Text>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.recentScroll}
+            >
+              {stats.recentMatches.map((match) => (
+                <RecentMatchCard key={match.id} match={match} />
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* Top Batsmen */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <MaterialCommunityIcons name="bat" size={20} color={colors.accent} />
+            <Text style={styles.sectionTitle}>  Top Batsmen</Text>
+          </View>
+          <View style={styles.rankCard}>
+            {stats.topBatsmen.map((player, i) => (
+              <PlayerRankRow key={player.playerId} rank={i + 1} player={player} type="bat" />
+            ))}
+          </View>
+        </View>
+
+        {/* Top Bowlers */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <MaterialCommunityIcons name="bowling" size={20} color={colors.accent} />
+            <Text style={styles.sectionTitle}>  Top Bowlers</Text>
+          </View>
+          <View style={styles.rankCard}>
+            {stats.topBowlers.map((player, i) => (
+              <PlayerRankRow key={player.playerId} rank={i + 1} player={player} type="bowl" />
+            ))}
+          </View>
+        </View>
+
+        <View style={{ height: 80 }} />
+      </ScrollView>
+
+      {/* FAB - New Match */}
+      <Pressable
+        style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+        onPress={() => navigation.navigate('MatchesTab', { screen: 'NewMatch' })}
+      >
+        <MaterialCommunityIcons name="plus" size={28} color={colors.background} />
+      </Pressable>
     </View>
   );
 }
@@ -129,117 +136,166 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  list: {
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
     paddingBottom: spacing.xl,
   },
-  emptyList: {
-    flexGrow: 1,
-    justifyContent: 'center',
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    padding: spacing.sm,
   },
-  summaryRow: {
+  statCard: {
+    width: (width - spacing.sm * 3) / 2,
     backgroundColor: colors.surface,
-    marginHorizontal: spacing.md,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
     borderRadius: borderRadius.md,
     padding: spacing.md,
+    marginHorizontal: spacing.xs,
+    marginVertical: spacing.xs,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.accent,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  statValue: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    marginTop: spacing.sm,
+  },
+  statLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginTop: 2,
+  },
+  section: {
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.md,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  recentScroll: {
+    paddingRight: spacing.md,
+  },
+  recentCard: {
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
+    marginRight: spacing.sm,
+    width: width * 0.65,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  summaryHeader: {
+  recentTeams: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-    paddingBottom: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  teamName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    flex: 1,
+  },
+  vsText: {
+    fontSize: 11,
+    color: colors.textMuted,
+    marginHorizontal: spacing.xs,
+  },
+  matchDate: {
+    fontSize: 11,
+    color: colors.textMuted,
+    marginBottom: spacing.xs,
+  },
+  matchResult: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.accent,
+  },
+  rankCard: {
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  rankRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  summaryHeaderTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: colors.accent,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  summaryHeaderSubtitle: {
-    fontSize: 11,
-    fontWeight: '500',
-    color: colors.textMuted,
-  },
-  summaryStatsRow: {
-    flexDirection: 'row',
+  rankBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.surfaceLight,
+    justifyContent: 'center',
     alignItems: 'center',
-    justifyContent: 'space-around',
-  },
-  summaryItem: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  summaryDivider: {
-    width: 1,
-    height: 30,
-    backgroundColor: colors.border,
-  },
-  summaryValue: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  summaryLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: colors.textMuted,
-    marginTop: 2,
-    textTransform: 'uppercase',
-  },
-  sortRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  sortLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.textMuted,
     marginRight: spacing.sm,
   },
-  sortChip: {
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: borderRadius.lg,
-    backgroundColor: colors.surfaceLight,
-    marginHorizontal: 3,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  sortChipActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
-  sortChipText: {
+  rankText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  sortChipTextActive: {
-    color: colors.background,
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-  },
-  emptyTitle: {
-    fontSize: 22,
     fontWeight: '700',
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
-  },
-  emptySubtitle: {
-    fontSize: 15,
     color: colors.textMuted,
-    textAlign: 'center',
-    lineHeight: 22,
+  },
+  rankHighlight: {
+    color: colors.accent,
+  },
+  rankInfo: {
+    flex: 1,
+  },
+  rankName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  rankSecondary: {
+    fontSize: 11,
+    color: colors.textMuted,
+    marginTop: 1,
+  },
+  rankStat: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.accent,
+  },
+  fab: {
+    position: 'absolute',
+    bottom: 20,
+    right: 20,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.accent,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: colors.accent,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  fabPressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.95 }],
   },
 });
