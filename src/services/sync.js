@@ -7,11 +7,9 @@ import {
 let syncInitialized = false;
 let unsubscribers = [];
 let currentLoadState = null;
-let currentDispatch = null;
 
-export async function initializeSync(loadStateFn, dispatch) {
+export async function initializeSync(loadStateFn) {
   currentLoadState = loadStateFn;
-  currentDispatch = dispatch;
 
   const config = await getFirebaseConfig();
   if (!config?.projectId) {
@@ -30,18 +28,18 @@ export async function initializeSync(loadStateFn, dispatch) {
   if (remoteData) {
     const hasData = Object.values(remoteData).some(arr => arr.length > 0);
     if (hasData) {
-      // Remote has data — use it
       currentLoadState(remoteData);
     }
-    // Else: local seed data stays
   }
 
-  // Subscribe to real-time updates
+  // Subscribe to real-time updates and merge into local state
   unsubscribers = subscribeToAll((entityType, data) => {
-    // Handle incoming updates from other devices
-    // This is a simple sync — it sets the full collection
-    // In production you'd do proper diffing/merging
     console.log(`[Sync] Received update for ${entityType}: ${data.length} items`);
+    if (currentLoadState) {
+      // Build a partial state update with only the changed collection
+      const update = { [entityType]: data };
+      currentLoadState(update);
+    }
   });
 
   syncInitialized = true;
@@ -50,7 +48,12 @@ export async function initializeSync(loadStateFn, dispatch) {
 
 export function pushUpdate(entityType, data) {
   if (!syncInitialized || !isFirebaseReady()) return;
-  pushToFirestore(entityType, data);
+  if (Array.isArray(data)) {
+    // Push entire collection
+    data.forEach(item => pushToFirestore(entityType, item));
+  } else if (data?.id) {
+    pushToFirestore(entityType, data);
+  }
 }
 
 export function pushDelete(entityType, id) {

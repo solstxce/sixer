@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -7,11 +7,19 @@ import { colors, spacing, borderRadius } from '../theme';
 
 export default function MatchDetailScreen() {
   const route = useRoute();
-  const { matchId } = route.params;
+  const matchId = route.params?.matchId;
   const { matches, getMatchSummary } = useApp();
+  const [selectedInnings, setSelectedInnings] = useState(null);
 
   const summary = getMatchSummary(matchId);
   const match = matches.find(m => m.id === matchId);
+
+  // Set initial innings when summary loads
+  useEffect(() => {
+    if (summary?.innings?.length > 0 && !selectedInnings) {
+      setSelectedInnings(summary.innings[0].id);
+    }
+  }, [summary]);
 
   if (!summary || !match) {
     return (
@@ -20,10 +28,6 @@ export default function MatchDetailScreen() {
       </View>
     );
   }
-
-  const [selectedInnings, setSelectedInnings] = useState(
-    summary.innings.length > 0 ? summary.innings[0].id : null
-  );
 
   const currentInnings = summary.innings.find(i => i.id === selectedInnings);
   const currentBatting = summary.batting.filter(b => b.inningsId === selectedInnings);
@@ -127,7 +131,7 @@ export default function MatchDetailScreen() {
                 <Text style={[styles.tableCell, styles.statCell]}>{b.runsConceded}</Text>
                 <Text style={[styles.tableCell, styles.statCell, { color: colors.success }]}>{b.wickets}</Text>
                 <Text style={[styles.tableCell, styles.statCell]}>
-                  {b.overs > 0 ? (b.runsConceded / b.overs).toFixed(1) : '0.0'}
+                  {b.overs > 0 ? calcEconomy(b.runsConceded, b.overs) : '0.0'}
                 </Text>
               </View>
             ))}

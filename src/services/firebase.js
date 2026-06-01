@@ -4,6 +4,7 @@ import {
   collection, doc, setDoc, deleteDoc, getDocs, onSnapshot,
 } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
 const STORAGE_KEY = '@sixer_firebase_config';
 let app = null;
@@ -37,15 +38,20 @@ export async function initFirebase() {
     app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
     db = getFirestore(app);
 
-    // Enable offline persistence
-    try {
-      await enableMultiTabIndexedDbPersistence(db);
-    } catch (err) {
-      if (err.code === 'failed-precondition') {
-        console.log('[Firebase] Persistence already enabled');
-      } else if (err.code === 'unimplemented') {
-        console.log('[Firebase] Persistence not supported in this environment');
+    // Enable offline persistence (web only in v9+)
+    if (Platform.OS === 'web') {
+      try {
+        await enableMultiTabIndexedDbPersistence(db);
+      } catch (err) {
+        if (err.code === 'failed-precondition') {
+          console.log('[Firebase] Persistence already enabled');
+        } else if (err.code === 'unimplemented') {
+          console.log('[Firebase] Persistence not supported');
+        }
       }
+    } else {
+      // On native, Firestore has built-in offline support in the SDK
+      console.log('[Firebase] Native offline persistence is automatic');
     }
 
     console.log('[Firebase] Initialized successfully');

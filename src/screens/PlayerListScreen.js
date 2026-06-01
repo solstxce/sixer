@@ -26,7 +26,7 @@ function PlayerListItem({ player, stats, rank, onPress }) {
       <View style={styles.playerInfo}>
         <Text style={styles.playerName}>{player.name}</Text>
         <Text style={styles.playerMeta}>
-          {stats.matchesPlayed} matches • {player.battingStyle}
+          {stats.matchesPlayed ?? 0} matches • {player.battingStyle}
         </Text>
       </View>
       <View style={styles.playerStats}>
@@ -79,7 +79,7 @@ export default function PlayerListScreen() {
   const renderItem = useCallback(({ item, index }) => (
     <PlayerListItem
       player={item}
-      stats={playerStatsMap[item.id] || {}}
+      stats={playerStatsMap[item.id] || { matchesPlayed: 0, totalRuns: 0, totalWickets: 0 }}
       rank={index + 1}
       onPress={handlePlayerPress}
     />

@@ -1,9 +1,7 @@
 // Model factories with default values
 
-let nextId = 100;
-
 export function generateId() {
-  return (nextId++).toString();
+  return Date.now().toString(36) + '-' + Math.random().toString(36).substring(2, 8);
 }
 
 export function createTeam(overrides = {}) {
@@ -103,7 +101,17 @@ export function calcAverage(runs, dismissals) {
   return (runs / dismissals).toFixed(2);
 }
 
-export function calcEconomy(runsConceded, overs) {
+// Convert cricket overs format (e.g., 3.3 = 3 overs + 3 balls) to decimal overs
+export function oversToDecimal(overs) {
+  const whole = Math.floor(overs);
+  const balls = Math.round((overs - whole) * 10);
+  if (balls >= 6) return whole + 1; // shouldn't happen with valid data
+  return whole + (balls / 6);
+}
+
+// Calculate economy rate correctly from cricket overs
+export function calcEconomy(runs, overs) {
   if (!overs || overs === 0) return '0.00';
-  return (runsConceded / overs).toFixed(2);
+  const decimalOvers = oversToDecimal(overs);
+  return (runs / decimalOvers).toFixed(2);
 }

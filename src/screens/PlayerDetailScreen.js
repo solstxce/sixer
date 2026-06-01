@@ -4,6 +4,7 @@ import { useRoute } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { colors, spacing, borderRadius } from '../theme';
+import { oversToDecimal, calcEconomy } from '../data/models';
 
 function StatBox({ icon, label, value, color }) {
   return (
@@ -30,7 +31,7 @@ function BattingEntryRow({ entry }) {
 }
 
 function BowlingEntryRow({ entry }) {
-  const econ = entry.overs > 0 ? (entry.runsConceded / entry.overs).toFixed(1) : '0.0';
+  const econ = entry.overs > 0 ? calcEconomy(entry.runsConceded, entry.overs) : '0.0';
   return (
     <View style={styles.entryRow}>
       <Text style={styles.entryWickets}>{entry.wickets}</Text>
@@ -43,7 +44,7 @@ function BowlingEntryRow({ entry }) {
 
 export default function PlayerDetailScreen() {
   const route = useRoute();
-  const { playerId } = route.params;
+  const playerId = route.params?.playerId;
   const { players, getPlayerStats } = useApp();
 
   const player = players.find(p => p.id === playerId);
@@ -100,7 +101,7 @@ export default function PlayerDetailScreen() {
           </View>
           <View style={styles.avgDivider} />
           <View style={styles.avgItem}>
-            <Text style={styles.avgValue}>{stats.totalFours + stats.totalSixes}</Text>
+            <Text style={styles.avgValue}>{(stats.totalFours ?? 0) + (stats.totalSixes ?? 0)}</Text>
             <Text style={styles.avgLabel}>Boundaries</Text>
           </View>
         </View>

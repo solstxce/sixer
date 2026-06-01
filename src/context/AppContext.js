@@ -6,6 +6,20 @@ import {
 
 const AppContext = createContext(null);
 
+// ---------- Helpers ----------
+
+function convertOversToBalls(overs) {
+  const whole = Math.floor(overs);
+  const part = Math.round((overs - whole) * 10);
+  return whole * 6 + part;
+}
+
+function calcEconomy(runs, overs) {
+  const balls = convertOversToBalls(overs);
+  if (balls === 0) return '0.00';
+  return ((runs / balls) * 6).toFixed(2);
+}
+
 // ---------- Seed Data ----------
 
 const SEED_TEAMS = [
@@ -211,7 +225,11 @@ export function AppProvider({ children }) {
     deletePlayer: (id) => dispatch({ type: 'DELETE_PLAYER', payload: { id } }),
 
     // Match actions
-    addMatch: (data) => dispatch({ type: 'ADD_MATCH', payload: createMatch(data) }),
+    addMatch: (data) => {
+      const match = createMatch(data);
+      dispatch({ type: 'ADD_MATCH', payload: match });
+      return match;
+    },
     updateMatch: (data) => dispatch({ type: 'UPDATE_MATCH', payload: data }),
     deleteMatch: (id) => dispatch({ type: 'DELETE_MATCH', payload: { id } }),
 
@@ -236,8 +254,8 @@ export function AppProvider({ children }) {
 
     // Computed helpers
     getPlayerStats: (playerId) => {
-      const playerBatting = SEED_BATTING.filter(b => b.playerId === playerId);
-      const playerBowling = SEED_BOWLING.filter(b => b.playerId === playerId);
+      const playerBatting = state.battingInnings.filter(b => b.playerId === playerId);
+      const playerBowling = state.bowlingInnings.filter(b => b.playerId === playerId);
       const totalRuns = playerBatting.reduce((sum, b) => sum + b.runs, 0);
       const totalBalls = playerBatting.reduce((sum, b) => sum + b.balls, 0);
       const totalFours = playerBatting.reduce((sum, b) => sum + b.fours, 0);
@@ -261,7 +279,7 @@ export function AppProvider({ children }) {
         totalWickets,
         totalRunsConceded,
         totalOversBowled,
-        economy: totalOversBowled > 0 ? (totalRunsConceded / totalOversBowled).toFixed(2) : '0.00',
+        economy: calcEconomy(totalRunsConceded, totalOversBowled),
         bestBowling: playerBowling.length > 0 ? Math.max(...playerBowling.map(b => b.wickets)) : 0,
         battingEntries: playerBatting.sort((a, b) => a.matchId.localeCompare(b.matchId)),
         bowlingEntries: playerBowling.sort((a, b) => a.matchId.localeCompare(b.matchId)),
@@ -269,24 +287,24 @@ export function AppProvider({ children }) {
     },
 
     getMatchSummary: (matchId) => {
-      const match = SEED_MATCHES.find(m => m.id === matchId);
+      const match = state.matches.find(m => m.id === matchId);
       if (!match) return null;
-      const matchInnings = SEED_INNINGS.filter(i => i.matchId === matchId);
-      const matchBatting = SEED_BATTING.filter(b => b.matchId === matchId);
-      const matchBowling = SEED_BOWLING.filter(b => b.matchId === matchId);
+      const matchInnings = state.innings.filter(i => i.matchId === matchId);
+      const matchBatting = state.battingInnings.filter(b => b.matchId === matchId);
+      const matchBowling = state.bowlingInnings.filter(b => b.matchId === matchId);
       return { match, innings: matchInnings, batting: matchBatting, bowling: matchBowling };
     },
 
     getDashboardStats: () => {
-      const completedMatches = SEED_MATCHES.filter(m => m.status === 'completed');
-      const totalRuns = SEED_BATTING.reduce((sum, b) => sum + b.runs, 0);
-      const totalSixes = SEED_BATTING.reduce((sum, b) => sum + b.sixes, 0);
-      const totalFours = SEED_BATTING.reduce((sum, b) => sum + b.fours, 0);
-      const totalWickets = SEED_BOWLING.reduce((sum, b) => sum + b.wickets, 0);
+      const completedMatches = state.matches.filter(m => m.status === 'completed');
+      const totalRuns = state.battingInnings.reduce((sum, b) => sum + b.runs, 0);
+      const totalSixes = state.battingInnings.reduce((sum, b) => sum + b.sixes, 0);
+      const totalFours = state.battingInnings.reduce((sum, b) => sum + b.fours, 0);
+      const totalWickets = state.bowlingInnings.reduce((sum, b) => sum + b.wickets, 0);
 
       // Top batsmen by runs
       const batsmanMap = {};
-      SEED_BATTING.forEach(b => {
+      state.battingInnings.forEach(b => {
         if (!batsmanMap[b.playerId]) batsmanMap[b.playerId] = { playerId: b.playerId, name: b.playerName, runs: 0, balls: 0, sixes: 0, fours: 0, dismissals: 0, innings: 0 };
         batsmanMap[b.playerId].runs += b.runs;
         batsmanMap[b.playerId].balls += b.balls;
@@ -306,7 +324,7 @@ export function AppProvider({ children }) {
 
       // Top bowlers by wickets
       const bowlerMap = {};
-      SEED_BOWLING.forEach(b => {
+      state.bowlingInnings.forEach(b => {
         if (!bowlerMap[b.playerId]) bowlerMap[b.playerId] = { playerId: b.playerId, name: b.playerName, wickets: 0, runs: 0, overs: 0, maidens: 0 };
         bowlerMap[b.playerId].wickets += b.wickets;
         bowlerMap[b.playerId].runs += b.runsConceded;
@@ -318,11 +336,11 @@ export function AppProvider({ children }) {
         .slice(0, 5)
         .map(p => ({
           ...p,
-          economy: p.overs > 0 ? (p.runs / p.overs).toFixed(1) : '0.0',
+          economy: calcEconomy(p.runs, p.overs),
         }));
 
       return {
-        totalMatches: SEED_MATCHES.length,
+        totalMatches: state.matches.length,
         completedMatches: completedMatches.length,
         totalRuns,
         totalSixes,
@@ -330,7 +348,7 @@ export function AppProvider({ children }) {
         totalWickets,
         topBatsmen,
         topBowlers,
-        recentMatches: SEED_MATCHES.filter(m => m.status === 'completed').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3),
+        recentMatches: state.matches.filter(m => m.status === 'completed').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3),
       };
     },
   }), [state]);

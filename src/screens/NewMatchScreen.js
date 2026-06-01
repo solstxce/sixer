@@ -22,14 +22,14 @@ export default function NewMatchScreen() {
       Alert.alert('Required', 'Both team names are required.');
       return;
     }
-    addMatch({
+    const newMatch = addMatch({
       teamAName: teamA.trim(),
       teamBName: teamB.trim(),
       date,
       location: location.trim(),
     });
     Alert.alert('Created', 'Match has been created!');
-    navigation.goBack();
+    navigation.navigate('MatchDetail', { matchId: newMatch.id });
   };
 
   return (

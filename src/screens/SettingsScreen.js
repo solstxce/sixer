@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { useApp } from '../context/AppContext';
 import { colors, spacing, borderRadius } from '../theme';
+import { performUpdate, cleanupDownloads } from '../services/updater';
 
 const STORAGE_KEYS = {
   FIREBASE_CONFIG: '@sixer_firebase_config',
@@ -126,22 +127,22 @@ export default function SettingsScreen() {
   };
 
   const downloadUpdate = async (release) => {
-    // Find APK asset
-    const apkAsset = release.assets.find(a => a.name.endsWith('.apk'));
-    if (!apkAsset) {
-      Alert.alert('No APK', 'No APK found in this release. The release may only contain source code.');
-      return;
-    }
     setDownloading(true);
     setDownloadProgress(0);
     try {
-      // Will be implemented fully in Sub-Task 8
-      Alert.alert('Coming Soon', 'Full download and install flow will be implemented in the next update.');
+      const result = await performUpdate(githubRepo.trim(), (progress) => {
+        setDownloadProgress(progress);
+      });
+      if (result.installed) {
+        Alert.alert('Update Ready', `Version ${result.version} is being installed.`);
+      }
     } catch (err) {
-      Alert.alert('Download Failed', err.message);
+      Alert.alert('Update Failed', err.message);
+    } finally {
+      setDownloading(false);
+      setDownloadProgress(0);
+      cleanupDownloads();
     }
-    setDownloading(false);
-    setDownloadProgress(0);
   };
 
   const appVersion = Constants.expoConfig?.version || '1.0.0';
